@@ -989,7 +989,7 @@ class BlueprintTest extends TestCase
                 '`bigint_seq` int64 not null default (get_next_sequence_value(sequence `' . $tableName . '_bigint_seq_sequence`))',
                 '`float` float64 not null default (0.1)',
                 '`double` float64 not null default (0.1)',
-                '`decimal` numeric not null default (123.456)',
+                '`decimal` numeric not null default (numeric "123.456")',
                 '`bool` bool not null default (true)',
                 '`string` string(255) not null default ("a")',
                 '`string_max` string(max) not null default ("a")',
@@ -1047,6 +1047,47 @@ class BlueprintTest extends TestCase
         $this->assertSame([false, true], $result['bool_array']);
         $this->assertSame([2.2, 3.3], $result['float_array']);
         $this->assertSame(['a', 'b'], $result['string_array']);
+    }
+
+    /**
+     * Found by BlueprintPropertyTest: numeric defaults were written as FLOAT64 literals
+     * (rejected by ARRAY<NUMERIC>, rounded for NUMERIC) and float defaults were rounded
+     * to 14 significant digits.
+     */
+    public function test_numeric_and_float_defaults_keep_their_value(): void
+    {
+        $conn = $this->getDefaultConnection();
+        $tableName = $this->generateTableName();
+
+        $blueprint = new Blueprint($conn, $tableName, function (Blueprint $table) {
+            $table->create();
+            $table->uuid('id')->primary();
+            $table->decimal('decimal')->default('12345678901234567890.123456789');
+            $table->decimalArray('decimal_array')->default(['-720556056756157.029131']);
+            $table->float('float')->default(-9.17191709607421E+299);
+            $table->floatArray('float_array')->default([1 / 3]);
+        });
+
+        $this->assertSame(
+            'create table `' . $tableName . '` (' . implode(', ', [
+                '`id` string(36) not null',
+                '`decimal` numeric not null default (numeric "12345678901234567890.123456789")',
+                '`decimal_array` array<numeric> not null default ([numeric "-720556056756157.029131"])',
+                '`float` float64 not null default (-9.17191709607421E+299)',
+                '`float_array` array<float64> not null default ([0.3333333333333333])',
+            ]) . ') primary key (`id`)',
+            $blueprint->toSql()[0],
+        );
+
+        $blueprint->build();
+        $query = $conn->table($tableName);
+        $query->insert(['id' => Uuid::uuid4()->toString()]);
+        /** @var array<string, mixed> $result */
+        $result = $query->sole();
+        $this->assertSame('12345678901234567890.123456789', $result['decimal']);
+        $this->assertSame(['-720556056756157.029131'], $result['decimal_array']);
+        $this->assertSame(-9.17191709607421E+299, $result['float']);
+        $this->assertSame([1 / 3], $result['float_array']);
     }
 
     public function test_useSequence_with_name(): void

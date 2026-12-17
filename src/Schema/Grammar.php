@@ -1194,7 +1194,9 @@ class Grammar extends BaseGrammar
     protected function formatFloatValue(Fluent $column, mixed $value): string
     {
         assert(is_float($value));
-        return (string) $value;
+        // (string) rounds to the `precision` ini setting (14 digits);
+        // var_export() writes the shortest form that reads back as the same float.
+        return var_export($value, true);
     }
 
     /**
@@ -1205,7 +1207,9 @@ class Grammar extends BaseGrammar
     protected function formatNumericValue(Fluent $column, mixed $value): string
     {
         assert(is_numeric($value));
-        return (string) $value;
+        // A bare number is a FLOAT64 (or INT64) literal: it loses digits past float precision,
+        // and ARRAY<NUMERIC> rejects an ARRAY<FLOAT64> default outright.
+        return 'numeric "' . $value . '"';
     }
 
     /**
