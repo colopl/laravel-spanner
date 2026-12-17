@@ -164,7 +164,7 @@ trait ManagesTransactions
     /**
      * @inheritDoc
      */
-    protected function handleBeginTransactionException($e)
+    protected function handleBeginTransactionException(Throwable $e)
     {
         if ($this->causedByLostConnection($e)) {
             $this->reconnect();
@@ -263,7 +263,7 @@ trait ManagesTransactions
      *
      * @inheritDoc
      */
-    protected function handleTransactionException($e, $currentAttempt, $maxAttempts)
+    protected function handleTransactionException(Throwable $e, $currentAttempt, $maxAttempts)
     {
         if ($this->transactions > 1) {
             $this->transactions--;
