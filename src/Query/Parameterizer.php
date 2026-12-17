@@ -18,8 +18,6 @@
 
 namespace Colopl\Spanner\Query;
 
-use Illuminate\Support\Str;
-
 /**
  * @internal
  */
@@ -81,14 +79,17 @@ class Parameterizer
     }
 
     /**
+     * Quote the value as a GoogleSQL string literal.
+     * Backslashes and quotes are escaped, and control characters (NUL, \r, \n, ...)
+     * become C-style escapes (\000, \r, \n, ...), which GoogleSQL also accepts.
+     *
+     * @see https://cloud.google.com/spanner/docs/reference/standard-sql/lexical#string_and_bytes_literals
+     *
      * @param string $value
      * @return string
      */
     private static function createLikeClause(string $value)
     {
-        if (Str::contains($value, "\n")) {
-            return "'''" . addslashes($value) . "'''";
-        }
-        return "'" . addslashes($value) . "'";
+        return "'" . addcslashes($value, "\\'\"\0..\37") . "'";
     }
 }
