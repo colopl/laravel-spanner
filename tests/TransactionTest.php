@@ -30,7 +30,11 @@ use Illuminate\Database\Events\TransactionCommitting;
 use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
+use Random\Engine\Mt19937;
+use Random\Randomizer;
 use RuntimeException;
+use Throwable;
+use UnexpectedValueException;
 
 class TransactionTest extends TestCase
 {
@@ -544,5 +548,284 @@ class TransactionTest extends TestCase
         $this->assertTrue($aborted);
         $this->assertFalse($conn->inTransaction());
         $this->assertSame(0, $conn->transactionLevel());
+    }
+
+    private int $transactionOpsRun = 0;
+
+    /**
+     * Property: for random nestings of transaction(), beginTransaction()/commit()/rollBack()
+     * and inserts, transactionLevel() always equals the nesting depth, inTransaction() is true
+     * exactly when that depth is above 0, the rows left in the table are those of the
+     * outermost blocks that committed, and the connection still works afterwards.
+     *
+     * Cloud Spanner has no savepoints, so an inner rollBack() or a caught exception from an
+     * inner transaction() only lowers the level: the inner writes stay in the outer
+     * transaction and are committed or rolled back with it.
+     *
+     * Operations, as printed on failure:
+     * - ['insert', id]
+     * - ['tx', end, children]: $conn->transaction(), with end one of
+     *   return, throw, abort-once (AbortedException on the first attempt only),
+     *   abort-always (AbortedException on every attempt, with 2 attempts)
+     * - ['manual', end, children]: beginTransaction(), the children, then end: one of
+     *   commit, rollBack, rollBackTo (rollBack() given the level from before beginTransaction())
+     * An exception from a 'throw' or 'abort-*' block is caught right after that block.
+     *
+     * Inputs come from a fixed seed so failures reproduce; change the seed to explore.
+     */
+    public function testRandomOperationSequences(): void
+    {
+        $seed = 20261217;
+        $cases = 60;
+        $random = new Randomizer(new Mt19937($seed));
+        $name = (string) $this->getDefaultConnection()->getName();
+
+        for ($i = 0; $i < $cases; $i++) {
+            $nextId = 0;
+            $ops = $this->randomTransactionOps($random, 0, $nextId);
+            if ($this->transactionOpsFailure($name, $ops) === null) {
+                continue;
+            }
+            $ops = $this->shrinkTransactionOps($name, $ops);
+            $this->fail(sprintf(
+                "seed %d, case %d: %s\noperations: %s",
+                $seed,
+                $i,
+                $this->transactionOpsFailure($name, $ops),
+                json_encode($ops),
+            ));
+        }
+
+        $this->addToAssertionCount($cases);
+    }
+
+    /**
+     * @return list<array<int, mixed>>
+     */
+    private function randomTransactionOps(Randomizer $random, int $depth, int &$nextId): array
+    {
+        $txEnds = ['return', 'return', 'throw', 'abort-once', 'abort-always'];
+        $manualEnds = ['commit', 'commit', 'rollBack', 'rollBackTo'];
+        $ops = [];
+        $count = $random->getInt(1, 4);
+        for ($i = 0; $i < $count; $i++) {
+            $kind = $depth < 3 ? $random->getInt(0, 5) : 0;
+            if ($kind <= 1) {
+                $ops[] = ['insert', $nextId++];
+            } elseif ($kind <= 3) {
+                $end = $txEnds[$random->getInt(0, count($txEnds) - 1)];
+                $ops[] = ['tx', $end, $this->randomTransactionOps($random, $depth + 1, $nextId)];
+            } else {
+                $end = $manualEnds[$random->getInt(0, count($manualEnds) - 1)];
+                $ops[] = ['manual', $end, $this->randomTransactionOps($random, $depth + 1, $nextId)];
+            }
+        }
+        return $ops;
+    }
+
+    /**
+     * Runs the operations on a fresh connection.
+     *
+     * @param list<array<int, mixed>> $ops
+     * @return string|null why the run failed, or null when it matched the model
+     */
+    private function transactionOpsFailure(string $name, array $ops): ?string
+    {
+        // A fresh connection, so a run that left the connection broken does not affect the next one.
+        $this->app['db']->purge($name);
+        $conn = $this->app['db']->connection($name);
+        assert($conn instanceof Connection);
+        $prefix = 'pbt' . (++$this->transactionOpsRun) . '-';
+
+        try {
+            $this->runTransactionOps($conn, $ops, 0, $prefix);
+
+            $expected = [];
+            foreach ($this->committedTransactionOpIds($ops) as $id) {
+                $expected[] = $prefix . $id;
+            }
+            sort($expected);
+            $actual = $conn->table(self::TABLE_NAME_USER)
+                ->where('userId', 'like', $prefix . '%')
+                ->pluck('userId')
+                ->all();
+            sort($actual);
+            if ($actual !== $expected) {
+                return 'committed rows ' . json_encode($actual) . ', expected ' . json_encode($expected);
+            }
+
+            // The connection must still work for the next transaction.
+            $conn->transaction(function (Connection $conn) use ($prefix) {
+                $conn->table(self::TABLE_NAME_USER)->insert(['userId' => $prefix . 'after', 'name' => 'pbt']);
+            });
+            if ($conn->table(self::TABLE_NAME_USER)->where('userId', $prefix . 'after')->count() !== 1) {
+                return 'a transaction after the operations did not commit';
+            }
+            $this->checkTransactionLevel($conn, 0, 'the transaction after the operations');
+        } catch (Throwable $e) {
+            return $e::class . ': ' . strtok($e->getMessage(), "\n");
+        }
+        return null;
+    }
+
+    /**
+     * @param list<array<int, mixed>> $ops
+     */
+    private function runTransactionOps(Connection $conn, array $ops, int $depth, string $prefix): void
+    {
+        foreach ($ops as $op) {
+            /** @var list<array<int, mixed>> $children */
+            $children = $op[2] ?? [];
+            $end = $op[1];
+            switch ($op[0]) {
+                case 'insert':
+                    $conn->table(self::TABLE_NAME_USER)->insert(['userId' => $prefix . $op[1], 'name' => 'pbt']);
+                    break;
+                case 'tx':
+                    $calls = 0;
+                    try {
+                        $conn->transaction(function (Connection $conn) use ($children, $depth, $prefix, $end, &$calls) {
+                            $calls++;
+                            $this->checkTransactionLevel($conn, $depth + 1, 'start of transaction()');
+                            $this->runTransactionOps($conn, $children, $depth + 1, $prefix);
+                            if ($end === 'throw') {
+                                throw new RuntimeException('intended');
+                            }
+                            if ($end === 'abort-always' || ($end === 'abort-once' && $calls === 1)) {
+                                throw new AbortedException('intended');
+                            }
+                        }, $end === 'abort-always' ? 2 : -1);
+                    } catch (RuntimeException|AbortedException $e) {
+                        if ($e->getMessage() !== 'intended' && !$e instanceof AbortedException) {
+                            throw $e;
+                        }
+                    }
+                    break;
+                case 'manual':
+                    $conn->beginTransaction();
+                    $this->checkTransactionLevel($conn, $depth + 1, 'beginTransaction()');
+                    $this->runTransactionOps($conn, $children, $depth + 1, $prefix);
+                    match ($end) {
+                        'commit' => $conn->commit(),
+                        'rollBack' => $conn->rollBack(),
+                        'rollBackTo' => $conn->rollBack($depth),
+                        default => throw new UnexpectedValueException("unknown end {$end}"),
+                    };
+                    break;
+            }
+            $this->checkTransactionLevel($conn, $depth, 'after ' . json_encode($op));
+        }
+    }
+
+    private function checkTransactionLevel(Connection $conn, int $expected, string $where): void
+    {
+        $level = $conn->transactionLevel();
+        $inTransaction = $conn->inTransaction();
+        if ($level !== $expected || $inTransaction !== ($expected > 0)) {
+            throw new UnexpectedValueException(sprintf(
+                '%s: transactionLevel() is %d and inTransaction() is %s, expected level %d',
+                $where,
+                $level,
+                var_export($inTransaction, true),
+                $expected,
+            ));
+        }
+    }
+
+    /**
+     * The model: without savepoints, an outermost block commits or drops every insert inside it.
+     *
+     * @param list<array<int, mixed>> $ops
+     * @return list<int>
+     */
+    private function committedTransactionOpIds(array $ops): array
+    {
+        $ids = [];
+        foreach ($ops as $op) {
+            $commits = $op[0] === 'insert'
+                || ($op[0] === 'tx' && in_array($op[1], ['return', 'abort-once'], true))
+                || ($op[0] === 'manual' && $op[1] === 'commit');
+            if ($commits) {
+                array_push($ids, ...$this->allTransactionOpIds([$op]));
+            }
+        }
+        return $ids;
+    }
+
+    /**
+     * @param list<array<int, mixed>> $ops
+     * @return list<int>
+     */
+    private function allTransactionOpIds(array $ops): array
+    {
+        $ids = [];
+        foreach ($ops as $op) {
+            if ($op[0] === 'insert') {
+                assert(is_int($op[1]));
+                $ids[] = $op[1];
+            } else {
+                /** @var list<array<int, mixed>> $children */
+                $children = $op[2];
+                array_push($ids, ...$this->allTransactionOpIds($children));
+            }
+        }
+        return $ids;
+    }
+
+    /**
+     * Make a failing sequence smaller while it keeps failing: drop an operation, replace a
+     * block with its children, or give a block the plain end (return / commit).
+     *
+     * @param list<array<int, mixed>> $ops
+     * @return list<array<int, mixed>>
+     */
+    private function shrinkTransactionOps(string $name, array $ops): array
+    {
+        $shrunk = true;
+        while ($shrunk) {
+            $shrunk = false;
+            foreach ($this->smallerTransactionOps($ops) as $candidate) {
+                if ($this->transactionOpsFailure($name, $candidate) !== null) {
+                    $ops = $candidate;
+                    $shrunk = true;
+                    break;
+                }
+            }
+        }
+        return $ops;
+    }
+
+    /**
+     * @param list<array<int, mixed>> $ops
+     * @return list<list<array<int, mixed>>>
+     */
+    private function smallerTransactionOps(array $ops): array
+    {
+        $candidates = [];
+        foreach ($ops as $i => $op) {
+            $candidate = $ops;
+            array_splice($candidate, $i, 1);
+            $candidates[] = $candidate;
+            if ($op[0] === 'insert') {
+                continue;
+            }
+            /** @var list<array<int, mixed>> $children */
+            $children = $op[2];
+            $candidate = $ops;
+            array_splice($candidate, $i, 1, $children);
+            $candidates[] = $candidate;
+            $plainEnd = $op[0] === 'tx' ? 'return' : 'commit';
+            if ($op[1] !== $plainEnd) {
+                $candidate = $ops;
+                $candidate[$i][1] = $plainEnd;
+                $candidates[] = $candidate;
+            }
+            foreach ($this->smallerTransactionOps($children) as $smallerChildren) {
+                $candidate = $ops;
+                $candidate[$i][2] = $smallerChildren;
+                $candidates[] = $candidate;
+            }
+        }
+        return $candidates;
     }
 }
