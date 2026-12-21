@@ -23,6 +23,8 @@ use Google\Cloud\Core\Exception\ServiceException;
 use Illuminate\Console\Command;
 use Illuminate\Database\DatabaseManager;
 
+use function count;
+
 class WarmupCommand extends Command
 {
     protected $signature = 'spanner:warmup {connections?* : The database connections to be warmed up}

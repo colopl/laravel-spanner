@@ -21,6 +21,8 @@ namespace Colopl\Spanner\Tests\Concerns;
 use Colopl\Spanner\Connection;
 use Colopl\Spanner\Tests\TestCase;
 
+use function assert;
+
 class ManagesTagsTest extends TestCase
 {
     public function test_set_and_get_requestTag(): void

@@ -21,6 +21,8 @@ namespace Colopl\Spanner\Tests\Console;
 use Colopl\Spanner\Tests\TestCase as BaseTestCase;
 use Illuminate\Testing\PendingCommand;
 
+use function assert;
+
 class TestCase extends BaseTestCase
 {
     /**

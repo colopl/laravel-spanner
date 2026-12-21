@@ -22,6 +22,8 @@ use Google\Cloud\Core\LongRunning\LongRunningOperation;
 use Google\Cloud\Spanner\Database;
 use Psr\Cache\CacheItemPoolInterface;
 use RuntimeException;
+
+use function count;
 use function json_encode;
 
 trait ManagesDataDefinitions

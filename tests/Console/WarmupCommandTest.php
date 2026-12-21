@@ -22,6 +22,8 @@ use Colopl\Spanner\Connection;
 use Google\Cloud\Core\Exception\NotFoundException;
 use Illuminate\Support\Facades\DB;
 
+use function assert;
+
 class WarmupCommandTest extends TestCase
 {
     public function test_no_args(): void

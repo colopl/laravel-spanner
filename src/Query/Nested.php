@@ -23,6 +23,8 @@ use Countable;
 use Illuminate\Contracts\Support\Arrayable;
 use IteratorAggregate;
 
+use function count;
+
 /**
  * @internal use only for UNNESTing
  * @implements Arrayable<int, mixed>

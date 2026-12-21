@@ -24,6 +24,8 @@ use Illuminate\Database\Schema\ColumnDefinition;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Fluent;
 
+use function in_array;
+
 /**
  * @method IndexDefinition index(string|string[] $columns, string|null $name = null)
  * @method IndexDefinition unique(string|string[] $columns, string|null $name = null)

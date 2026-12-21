@@ -42,6 +42,10 @@ use Illuminate\Queue\WorkerOptions;
 use Illuminate\Support\Facades\Artisan;
 use RuntimeException;
 
+use function assert;
+use function is_string;
+use function sprintf;
+
 /**
  * End to end coverage against the configured Cloud Spanner database, which
  * needs queues: the Enterprise or Enterprise Plus edition, or emulator 1.5.59

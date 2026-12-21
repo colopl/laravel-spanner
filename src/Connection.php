@@ -52,6 +52,12 @@ use Psr\Cache\CacheItemPoolInterface;
 use RuntimeException;
 use Throwable;
 
+use function array_key_exists;
+use function assert;
+use function is_array;
+use function is_scalar;
+use function is_string;
+
 class Connection extends BaseConnection
 {
     use Concerns\ManagesDataDefinitions;

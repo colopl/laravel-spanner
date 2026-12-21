@@ -27,6 +27,9 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
+use function count;
+use function get_class;
+
 class Grammar extends BaseGrammar
 {
     use MarksAsNotSupported;

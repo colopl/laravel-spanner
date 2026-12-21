@@ -28,6 +28,10 @@ use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Database\Events\TransactionCommitted;
 use InvalidArgumentException;
 
+use function get_class;
+use function is_array;
+use function is_object;
+
 /**
  * @phpstan-type TDataSet list<array<string, mixed>>|array<string, mixed>
  */

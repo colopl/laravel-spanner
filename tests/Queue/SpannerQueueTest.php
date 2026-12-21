@@ -37,6 +37,10 @@ use Psr\Log\LoggerInterface;
 use RuntimeException;
 use stdClass;
 
+use function array_slice;
+use function count;
+use function sprintf;
+
 class SpannerQueueTest extends TestCase
 {
     protected const QUEUE_NAME = 'Jobs';

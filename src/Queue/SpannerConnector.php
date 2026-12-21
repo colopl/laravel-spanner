@@ -27,6 +27,8 @@ use Illuminate\Queue\Connectors\ConnectorInterface;
 use InvalidArgumentException;
 use Psr\Log\LoggerInterface;
 
+use function sprintf;
+
 /**
  * @phpstan-type TQueueConfig array{
  *   driver: string,

@@ -41,6 +41,11 @@ use PHPUnit\Framework\MockObject\Stub;
 use Ramsey\Uuid\Uuid;
 use RuntimeException;
 use Throwable;
+
+use function chr;
+use function is_array;
+use function sprintf;
+
 use const Grpc\STATUS_ALREADY_EXISTS;
 
 class BuilderTest extends TestCase

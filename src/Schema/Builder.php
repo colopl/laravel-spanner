@@ -24,6 +24,13 @@ use Illuminate\Database\Schema\Builder as BaseBuilder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 
+use function assert;
+use function count;
+use function in_array;
+use function is_bool;
+use function is_null;
+use function is_string;
+
 /**
  * @phpstan-type TQueue array{
  *     name: string,
