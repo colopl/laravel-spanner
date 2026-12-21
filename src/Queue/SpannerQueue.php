@@ -38,6 +38,12 @@ use Throwable;
 use UnitEnum;
 
 use function Illuminate\Support\enum_value;
+use function assert;
+use function is_array;
+use function is_int;
+use function is_object;
+use function is_string;
+use function sprintf;
 
 /**
  * Queue driver backed by Cloud Spanner queues.

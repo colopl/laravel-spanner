@@ -20,6 +20,8 @@ namespace Colopl\Spanner\TimestampBound;
 
 use Google\Protobuf\Duration;
 
+use function is_int;
+
 class MaxStaleness implements TimestampBoundInterface
 {
     /**

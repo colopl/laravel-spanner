@@ -23,6 +23,8 @@ use Google\Cloud\Spanner\V1\Session;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 
+use function assert;
+
 class SessionNotFoundTest extends TestCase
 {
     protected CacheItemPoolInterface $sessionPool;

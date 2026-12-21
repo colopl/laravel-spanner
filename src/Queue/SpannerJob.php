@@ -24,6 +24,11 @@ use Illuminate\Container\Container;
 use Illuminate\Contracts\Queue\Job as JobContract;
 use Illuminate\Queue\Jobs\Job as BaseJob;
 
+use function assert;
+use function is_array;
+use function is_int;
+use function is_string;
+
 class SpannerJob extends BaseJob implements JobContract
 {
     /**

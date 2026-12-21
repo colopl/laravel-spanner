@@ -51,8 +51,11 @@ use ReflectionProperty;
 use RuntimeException;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Throwable;
+
+use function count;
 use function dirname;
 use function fileperms;
+use function is_array;
 use function sprintf;
 use function substr;
 

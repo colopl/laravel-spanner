@@ -28,6 +28,12 @@ use Illuminate\Database\Query\Processors\Processor as BaseProcessor;
 use Illuminate\Support\Carbon;
 use LogicException;
 
+use function assert;
+use function gettype;
+use function is_array;
+use function is_int;
+use function is_object;
+
 class Processor extends BaseProcessor
 {
     /**

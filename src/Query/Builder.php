@@ -27,6 +27,10 @@ use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use LogicException;
 
+use function assert;
+use function count;
+use function is_array;
+
 class Builder extends BaseBuilder
 {
     use Concerns\SetsRequestTimeouts;

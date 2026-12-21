@@ -24,6 +24,8 @@ use Illuminate\Database\Eloquent\Model as BaseModel;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Str;
 
+use function array_key_exists;
+
 /**
  * @mixin Builder<static>
  */

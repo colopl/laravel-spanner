@@ -20,6 +20,10 @@ namespace Colopl\Spanner\Query;
 
 use Illuminate\Support\Str;
 
+use function assert;
+use function is_array;
+use function is_string;
+
 /**
  * @internal
  */

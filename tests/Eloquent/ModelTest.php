@@ -32,6 +32,8 @@ use Illuminate\Routing\Router;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
+use function count;
+
 /**
  * @property string $userId
  * @property string $name

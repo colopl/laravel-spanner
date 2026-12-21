@@ -29,6 +29,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Ramsey\Uuid\Uuid;
 
+use function count;
+use function strlen;
+
 class BlueprintTest extends TestCase
 {
     protected function getDefaultConnection(): Connection

@@ -22,6 +22,8 @@ namespace Colopl\Spanner\Schema;
 
 use Illuminate\Support\Fluent;
 
+use function array_key_exists;
+
 /**
  * @see https://cloud.google.com/spanner/docs/reference/standard-sql/data-definition-language#queue_statements
  *

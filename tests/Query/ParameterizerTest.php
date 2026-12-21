@@ -21,6 +21,8 @@ namespace Colopl\Spanner\Tests\Query;
 use Colopl\Spanner\Query\Parameterizer;
 use Colopl\Spanner\Tests\TestCase;
 
+use function chr;
+
 class ParameterizerTest extends TestCase
 {
     public function testParameterizeQuery(): void

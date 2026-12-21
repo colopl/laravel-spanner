@@ -22,6 +22,11 @@ use BackedEnum;
 use Illuminate\Database\Grammar;
 use Illuminate\Support\Str;
 
+use function is_array;
+use function is_bool;
+use function is_null;
+use function is_string;
+
 trait SharedGrammarCalls
 {
     /**

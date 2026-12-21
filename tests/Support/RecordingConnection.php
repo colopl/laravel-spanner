@@ -24,6 +24,8 @@ use Generator;
 use InvalidArgumentException;
 use LogicException;
 
+use function count;
+
 /**
  * A Connection that records every statement instead of sending it to Cloud
  * Spanner, and replays canned results back.
